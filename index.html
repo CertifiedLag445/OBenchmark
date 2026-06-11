@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Synapse — Benchmark Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0e0f13;
+  --panel:#15171d;
+  --panel2:#1c1f27;
+  --line:rgba(255,255,255,0.08);
+  --text:#f0efea;
+  --sub:#878b96;
+  --ghost:#3c404b;
+  --acc:#ff6b35;
+  --acc-soft:rgba(255,107,53,0.12);
+  --good:#5ad27d;
+  --bad:#ff5c5c;
+  --wait:#c0392b;
+  --go:#27ae60;
+  --easy:#5ad27d;
+  --hardc:#ff5c5c;
+  --grot:'Space Grotesk',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--grot);
+  display:flex;flex-direction:column;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:'';
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 0%, rgba(255,107,53,0.06), transparent 70%),
+    radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size:auto,24px 24px;
+}
+header{
+  position:relative;z-index:5;
+  width:100%;max-width:1150px;margin:0 auto;
+  padding:1.2rem 2rem;
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+}
+.logo{font-weight:700;font-size:1.05rem;letter-spacing:.02em;cursor:pointer;user-select:none;white-space:nowrap}
+.logo i{font-style:normal;color:var(--acc)}
+.logo .pulse{
+  display:inline-block;width:8px;height:8px;border-radius:50%;
+  background:var(--acc);margin-left:.45rem;vertical-align:middle;
+  animation:pulse 2s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+nav{display:flex;gap:.4rem;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:.3rem}
+nav button{
+  background:none;border:none;border-radius:7px;
+  color:var(--sub);font-family:var(--grot);font-weight:600;font-size:.82rem;
+  padding:.42rem 1rem;cursor:pointer;transition:all .2s;
+}
+nav button:hover{color:var(--text)}
+nav button.active{color:var(--bg);background:var(--acc)}
+
+main{
+  position:relative;z-index:5;
+  flex:1;width:100%;max-width:1150px;margin:0 auto;
+  padding:0 2rem 2.5rem;
+  display:flex;flex-direction:column;
+}
+
+#home .intro{margin:1rem 0 1.6rem}
+#home .intro h1{font-size:clamp(1.6rem,4vw,2.2rem);font-weight:700;letter-spacing:-.02em}
+#home .intro h1 b{color:var(--acc)}
+#home .intro p{margin-top:.5rem;color:var(--sub);font-size:.9rem;max-width:58ch;line-height:1.55}
+
+.test-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));
+  gap:1rem;
+}
+.tcard{
+  position:relative;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:1.3rem 1.3rem 1.1rem;
+  cursor:pointer;
+  transition:transform .22s ease,border-color .22s,box-shadow .22s;
+  outline:none;text-align:left;color:inherit;font-family:inherit;
+}
+.tcard:hover,.tcard:focus-visible{
+  transform:translateY(-4px);
+  border-color:rgba(255,107,53,.45);
+  box-shadow:0 16px 40px -18px rgba(0,0,0,.7),0 0 44px -20px var(--acc);
+}
+.tcard .icon{font-size:1.7rem;line-height:1}
+.tcard h3{margin-top:.8rem;font-size:1.08rem;font-weight:600}
+.tcard p{margin-top:.35rem;color:var(--sub);font-size:.8rem;line-height:1.5;min-height:2.4em}
+.tcard .foot{
+  margin-top:.85rem;display:flex;justify-content:space-between;align-items:center;
+  font-family:var(--mono);font-size:.66rem;color:var(--sub);
+}
+.tcard .foot b{color:var(--acc);font-weight:500}
+.tcard .num{position:absolute;top:1rem;right:1.1rem;font-family:var(--mono);font-size:.66rem;color:var(--ghost)}
+
+#testView{display:none;flex:1;flex-direction:column}
+#testView.show{display:flex}
+.test-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:.5rem 0 .9rem;flex-wrap:wrap}
+.test-head h2{font-size:1.3rem;font-weight:700}
+.test-head .right{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+.test-head .meta{font-family:var(--mono);font-size:.72rem;color:var(--sub)}
+.test-head .meta b{color:var(--acc);font-weight:500}
+.diff-pick{display:flex;gap:.25rem;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:.25rem}
+.diff-pick button{
+  background:none;border:none;border-radius:6px;
+  font-family:var(--mono);font-size:.68rem;letter-spacing:.06em;
+  color:var(--sub);padding:.34rem .7rem;cursor:pointer;transition:all .18s;
+}
+.diff-pick button:hover{color:var(--text)}
+.diff-pick button.active[data-d="easy"]{color:#0c1f12;background:var(--easy)}
+.diff-pick button.active[data-d="normal"]{color:var(--bg);background:var(--acc)}
+.diff-pick button.active[data-d="hard"]{color:#240c0c;background:var(--hardc)}
+
+#arena{
+  position:relative;flex:1;min-height:430px;
+  background:var(--panel);border:1px solid var(--line);border-radius:18px;
+  overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  user-select:none;
+}
+.center-stack{display:flex;flex-direction:column;align-items:center;gap:1rem;text-align:center;padding:2rem}
+.center-stack .big-icon{font-size:3rem}
+.center-stack h3{font-size:1.5rem;font-weight:700}
+.center-stack p{color:var(--sub);font-size:.9rem;max-width:48ch;line-height:1.6}
+.center-stack .giant{font-family:var(--mono);font-size:clamp(2.6rem,8vw,4.5rem);font-weight:700;color:var(--acc);line-height:1}
+.center-stack .tier{font-family:var(--mono);font-size:.75rem;letter-spacing:.18em;text-transform:uppercase;color:var(--sub)}
+.center-stack .tier b{color:var(--text)}
+.pbline{font-family:var(--mono);font-size:.74rem;color:var(--sub)}
+.pbline b{color:var(--acc)}
+.diff-note{font-family:var(--mono);font-size:.68rem;letter-spacing:.14em;text-transform:uppercase}
+.diff-note.easy{color:var(--easy)}
+.diff-note.normal{color:var(--acc)}
+.diff-note.hard{color:var(--hardc)}
+.newpb{
+  font-family:var(--mono);font-size:.7rem;letter-spacing:.2em;font-weight:700;
+  color:var(--bg);background:var(--acc);border-radius:999px;padding:.4rem .95rem;
+  animation:pop .4s cubic-bezier(.2,1.6,.4,1) both;
+}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+
+.btn{
+  background:var(--acc);border:none;border-radius:9px;
+  color:var(--bg);font-family:var(--grot);font-weight:700;font-size:.92rem;
+  padding:.75rem 1.8rem;cursor:pointer;
+  transition:filter .15s,transform .15s;
+}
+.btn:hover{filter:brightness(1.12)}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.btn.ghost:hover{border-color:rgba(255,255,255,.3)}
+.btn-row{display:flex;gap:.7rem;flex-wrap:wrap;justify-content:center}
+
+#arena.rx-wait{background:var(--wait);cursor:pointer}
+#arena.rx-go{background:var(--go);cursor:pointer}
+#arena.rx-decoy{background:#2b5ca8;cursor:pointer}
+#arena.rx-wait .center-stack p,#arena.rx-go .center-stack p,#arena.rx-decoy .center-stack p{color:rgba(255,255,255,.8)}
+#arena.rx-wait h3,#arena.rx-go h3,#arena.rx-decoy h3{color:#fff;font-size:2rem}
+.rx-dots{display:flex;gap:.5rem}
+.rx-dot{width:11px;height:11px;border-radius:50%;background:var(--ghost)}
+.rx-dot.done{background:var(--acc)}
+#arena.rx-wait .rx-dot,#arena.rx-go .rx-dot,#arena.rx-decoy .rx-dot{background:rgba(255,255,255,.35)}
+#arena.rx-wait .rx-dot.done,#arena.rx-go .rx-dot.done,#arena.rx-decoy .rx-dot.done{background:#fff}
+
+.sq-grid{display:grid;gap:10px}
+.sq{
+  background:var(--panel2);border:1px solid var(--line);border-radius:12px;cursor:pointer;
+  transition:background .1s,transform .1s;
+}
+.sq:active{transform:scale(.95)}
+.sq.lit{background:var(--acc);border-color:var(--acc);box-shadow:0 0 22px rgba(255,107,53,.5)}
+.sq.bad{background:var(--bad);border-color:var(--bad)}
+
+.vm-grid{display:grid;gap:9px}
+.vm{
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;cursor:pointer;
+  transition:background .15s,transform .12s;
+}
+.vm:active{transform:scale(.94)}
+.vm.flash{background:#fff;border-color:#fff}
+.vm.found{background:var(--acc);border-color:var(--acc)}
+.vm.miss{background:var(--bad);border-color:var(--bad)}
+
+.chimp-grid{display:grid;gap:8px}
+.chimp{
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-weight:700;font-size:1.15rem;
+  background:var(--panel2);border:1px solid rgba(255,255,255,.16);border-radius:10px;
+  cursor:pointer;color:var(--text);
+  transition:opacity .12s,transform .1s;
+}
+.chimp:active{transform:scale(.94)}
+.chimp.blank{color:transparent;background:#e8e6e0;border-color:#e8e6e0}
+.chimp.gone{opacity:0;pointer-events:none}
+.chimp-empty{pointer-events:none}
+
+#numInput{
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+  color:var(--text);font-family:var(--mono);font-size:1.6rem;text-align:center;
+  padding:.7rem 1rem;width:min(80vw,420px);outline:none;letter-spacing:.12em;
+}
+#numInput:focus{border-color:var(--acc)}
+.num-show{font-family:var(--mono);font-size:clamp(2.2rem,7vw,3.6rem);font-weight:700;letter-spacing:.14em}
+.timebar{width:min(60vw,300px);height:5px;background:var(--panel2);border-radius:99px;overflow:hidden}
+.timebar i{display:block;height:100%;background:var(--acc);border-radius:99px;transform-origin:left}
+
+#aimTarget{
+  position:absolute;border-radius:50%;cursor:crosshair;
+  background:radial-gradient(circle,var(--acc) 0 30%,transparent 31% 45%,var(--acc) 46% 60%,transparent 61% 75%,var(--acc) 76% 100%);
+  transform:translate(-50%,-50%);
+}
+.hud{
+  position:absolute;top:14px;left:50%;transform:translateX(-50%);
+  font-family:var(--mono);font-size:.74rem;color:var(--sub);
+  background:rgba(14,15,19,.78);border:1px solid var(--line);
+  padding:.35rem .9rem;border-radius:999px;backdrop-filter:blur(6px);
+  display:flex;gap:1.2rem;white-space:nowrap;z-index:4;
+}
+.hud b{color:var(--text);font-weight:500}
+.lives{letter-spacing:.15em;color:var(--bad)}
+
+#standards{display:none}
+#standards.show{display:block}
+#standards .intro{margin:1rem 0 1.4rem}
+#standards .intro h1{font-size:clamp(1.5rem,4vw,2rem);font-weight:700}
+#standards .intro h1 b{color:var(--acc)}
+#standards .intro p{margin-top:.5rem;color:var(--sub);font-size:.88rem;max-width:64ch;line-height:1.6}
+.std-form{
+  display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-end;
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:1.1rem 1.2rem;
+}
+.fld label{display:block;font-family:var(--mono);font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--sub);margin-bottom:.4rem}
+.fld input,.fld select{
+  background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+  color:var(--text);font-family:var(--grot);font-size:.95rem;
+  padding:.55rem .8rem;outline:none;min-width:120px;
+}
+.fld input:focus,.fld select:focus{border-color:var(--acc)}
+#stdResults{margin-top:1.4rem;display:none}
+#stdResults.show{display:block}
+.std-banner{
+  font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;color:var(--sub);
+  border:1px dashed var(--line);border-radius:10px;padding:.65rem .9rem;margin-bottom:1rem;
+}
+.std-banner b{color:var(--acc)}
+.std-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:1rem}
+.scard{
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:1.15rem 1.2rem;
+}
+.scard .top{display:flex;align-items:center;gap:.6rem;margin-bottom:.4rem}
+.scard .top .ic{font-size:1.3rem}
+.scard .top h3{font-size:1rem;font-weight:600}
+.srow{
+  display:flex;justify-content:space-between;align-items:baseline;
+  font-size:.84rem;color:var(--sub);
+  padding:.42rem 0;border-bottom:1px solid rgba(255,255,255,.05);
+}
+.srow:last-of-type{border-bottom:none}
+.srow b{font-family:var(--mono);font-weight:500;color:var(--text)}
+.srow b.hl{color:var(--acc)}
+.srow .note{font-size:.7rem}
+.verdict{
+  margin-top:.6rem;font-family:var(--mono);font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;
+  padding:.42rem .7rem;border-radius:7px;text-align:center;
+}
+.verdict.v-great{background:rgba(90,210,125,.12);color:var(--good)}
+.verdict.v-good{background:rgba(255,107,53,.12);color:var(--acc)}
+.verdict.v-avg{background:rgba(255,255,255,.06);color:var(--sub)}
+.verdict.v-low{background:rgba(255,92,92,.1);color:var(--bad)}
+.verdict.v-none{background:rgba(255,255,255,.04);color:var(--ghost)}
+.std-foot{margin-top:1.2rem;font-size:.72rem;color:var(--ghost);line-height:1.6;max-width:78ch}
+
+footer{
+  position:relative;z-index:5;text-align:center;
+  padding:1.1rem;font-size:.66rem;color:var(--ghost);font-family:var(--mono);
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:640px){
+  header{padding:1rem 1.1rem;flex-wrap:wrap}
+  main{padding:0 1.1rem 1.6rem}
+  #arena{min-height:400px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo" id="logoBtn"><i>●</i> synapse<span class="pulse"></span></div>
+  <nav>
+    <button id="navTests" class="active">Tests</button>
+    <button id="navStd">Standards</button>
+  </nav>
+</header>
+
+<main>
+  <div id="home">
+    <div class="intro">
+      <h1>Benchmark your <b>brain</b>.</h1>
+      <p>Six quick tests of reaction, precision and memory, each with three difficulty levels. Bests are saved per test and per difficulty on this device. Check the Standards tab to see how your numbers compare for your age. Not an IQ test — just raw numbers you can train.</p>
+    </div>
+    <div class="test-grid" id="testGrid"></div>
+  </div>
+
+  <div id="testView">
+    <div class="test-head">
+      <h2 id="tvTitle">—</h2>
+      <div class="right">
+        <div class="diff-pick" id="diffPick">
+          <button data-d="easy">easy</button>
+          <button data-d="normal" class="active">normal</button>
+          <button data-d="hard">hard</button>
+        </div>
+        <span class="meta">best <b id="tvBest">—</b></span>
+        <button class="btn ghost" id="backBtn" style="padding:.45rem 1rem;font-size:.78rem">← all tests</button>
+      </div>
+    </div>
+    <div id="arena"></div>
+  </div>
+
+  <div id="standards">
+    <div class="intro">
+      <h1>How do you <b>compare</b>?</h1>
+      <p>Enter your details and Synapse estimates the typical score for someone like you on each test. All standards refer to <b style="color:var(--acc)">Normal difficulty</b> — easy and hard change the test itself, so they can't be compared against population data.</p>
+    </div>
+    <div class="std-form">
+      <div class="fld">
+        <label for="ageIn">age</label>
+        <input id="ageIn" type="number" min="5" max="110" placeholder="e.g. 17">
+      </div>
+      <div class="fld">
+        <label for="sexIn">sex</label>
+        <select id="sexIn">
+          <option value="na">prefer not to say</option>
+          <option value="m">male</option>
+          <option value="f">female</option>
+        </select>
+      </div>
+      <button class="btn" id="stdGo">Show my standards</button>
+    </div>
+    <div id="stdResults">
+      <div class="std-banner" id="stdBanner"></div>
+      <div class="std-grid" id="stdGrid"></div>
+      <p class="std-foot">These figures are approximations compiled from published cognitive-psychology findings (simple visual reaction-time norms, the classic "7 ± 2" digit-span result) and aggregate data from large online benchmark tests. Browser tests include your device's input and display latency, so they read slower than laboratory equipment. Sex differences on these tasks are small with heavily overlapping distributions — only reaction-based estimates are adjusted, slightly. None of this is medical or diagnostic; it's a training reference.</p>
+    </div>
+  </div>
+</main>
+
+<footer>synapse · measured with performance.now() · bests stored locally per difficulty</footer>
+
+<script>
+const $=s=>document.querySelector(s);
+const arena=$('#arena'),home=$('#home'),testView=$('#testView'),standards=$('#standards');
+const rnd=(a,b)=>Math.random()*(b-a)+a;
+const ri=(a,b)=>Math.floor(rnd(a,b+1));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+const store={
+  load(k,f){try{return JSON.parse(localStorage.getItem(k))??f}catch(e){return f}},
+  save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+const bests=()=>store.load('synapse_best_v2',{});
+const getBest=(id,d)=>bests()[id+':'+d];
+const setBest=(id,d,v)=>{const o=bests();o[id+':'+d]=v;store.save('synapse_best_v2',o)};
+const diffPrefs=store.load('synapse_diff',{});
+
+let session=0;
+let current=null;
+let diff='normal';
+
+const TESTS=[
+{
+  id:'reaction',icon:'⚡',name:'Reaction Time',better:'lower',
+  desc:'Wait for green, then click as fast as you can. Rounds are averaged.',
+  fmt:v=>v+' ms',
+  tier:v=>v<200?'inhuman':v<240?'sharp':v<290?'quick':v<350?'average':'warming up',
+  diffs:{
+    easy:{rounds:3,wait:[1500,3200],decoys:false,label:'3 rounds · predictable timing'},
+    normal:{rounds:5,wait:[1400,3800],decoys:false,label:'5 rounds · standard timing'},
+    hard:{rounds:5,wait:[900,5200],decoys:true,label:'5 rounds · wild timing · blue decoys you must NOT click'}
+  },
+  run:runReaction
+},
+{
+  id:'aim',icon:'🎯',name:'Aim Trainer',better:'lower',
+  desc:'Destroy every target fast. Score is average time per target.',
+  fmt:v=>v+' ms',
+  tier:v=>v<420?'surgical':v<550?'sharp':v<700?'steady':v<900?'average':'warming up',
+  diffs:{
+    easy:{n:20,size:72,shrink:false,label:'20 big targets'},
+    normal:{n:30,size:54,shrink:false,label:'30 standard targets'},
+    hard:{n:40,size:40,shrink:true,label:'40 small targets that shrink as you hesitate'}
+  },
+  run:runAim
+},
+{
+  id:'sequence',icon:'🔁',name:'Sequence Memory',better:'higher',
+  desc:'Watch the pattern, repeat it. One tile longer every level.',
+  fmt:v=>'level '+v,
+  tier:v=>v>=20?'machine':v>=14?'elephant':v>=10?'sharp':v>=7?'average':'warming up',
+  diffs:{
+    easy:{grid:3,flash:500,gap:680,label:'3×3 grid · slow playback'},
+    normal:{grid:3,flash:360,gap:520,label:'3×3 grid · standard playback'},
+    hard:{grid:4,flash:230,gap:340,label:'4×4 grid · rapid playback'}
+  },
+  run:runSequence
+},
+{
+  id:'number',icon:'🔢',name:'Number Memory',better:'higher',
+  desc:'Memorize the number before it vanishes. One digit longer per level.',
+  fmt:v=>v+' digits',
+  tier:v=>v>=14?'savant':v>=11?'sharp':v>=8?'solid':v>=6?'average':'warming up',
+  diffs:{
+    easy:{base:3000,per:1500,label:'generous viewing time'},
+    normal:{base:2200,per:1050,label:'standard viewing time'},
+    hard:{base:1300,per:650,label:'a glance is all you get'}
+  },
+  run:runNumber
+},
+{
+  id:'visual',icon:'🧩',name:'Visual Memory',better:'higher',
+  desc:'Memorize the flashed tiles, then find them all.',
+  fmt:v=>'level '+v,
+  tier:v=>v>=16?'photographic':v>=12?'sharp':v>=9?'solid':v>=6?'average':'warming up',
+  diffs:{
+    easy:{flashBase:1100,flashPer:95,maxMiss:3,lives:4,label:'long flash · 4 lives'},
+    normal:{flashBase:750,flashPer:70,maxMiss:3,lives:3,label:'standard flash · 3 lives'},
+    hard:{flashBase:480,flashPer:45,maxMiss:2,lives:2,label:'blink of a flash · 2 lives · 2 misses per level'}
+  },
+  run:runVisual
+},
+{
+  id:'chimp',icon:'🐒',name:'Chimp Test',better:'higher',
+  desc:'Click the numbers in order — they hide after your first click.',
+  fmt:v=>v+' numbers',
+  tier:v=>v>=20?'literal chimp':v>=14?'sharp':v>=11?'solid':v>=8?'average':'warming up',
+  diffs:{
+    easy:{start:3,strikes:3,autoBlank:0,label:'starts at 3 · 3 strikes'},
+    normal:{start:4,strikes:3,autoBlank:0,label:'starts at 4 · 3 strikes'},
+    hard:{start:5,strikes:1,autoBlank:1600,label:'starts at 5 · 1 strike · numbers hide after 1.6s'}
+  },
+  run:runChimp
+}
+];
+
+function D(){return current.diffs[diff]}
+
+function renderHome(){
+  $('#testGrid').innerHTML=TESTS.map((t,i)=>{
+    const d=diffPrefs[t.id]||'normal';
+    const b=getBest(t.id,d);
+    return `<button class="tcard" data-id="${t.id}">
+      <span class="num">0${i+1}</span>
+      <div class="icon">${t.icon}</div>
+      <h3>${t.name}</h3>
+      <p>${t.desc}</p>
+      <div class="foot"><span>best (${d}) <b>${b!=null?t.fmt(b):'—'}</b></span><span>start →</span></div>
+    </button>`;
+  }).join('');
+  document.querySelectorAll('.tcard').forEach(c=>c.addEventListener('click',()=>openTest(c.dataset.id)));
+}
+
+function setView(v){
+  home.style.display=v==='home'?'':'none';
+  testView.classList.toggle('show',v==='test');
+  standards.classList.toggle('show',v==='std');
+  $('#navTests').classList.toggle('active',v!=='std');
+  $('#navStd').classList.toggle('active',v==='std');
+  if(v!=='test'){session++;current=null}
+  if(v==='home')renderHome();
+}
+$('#navTests').addEventListener('click',()=>setView('home'));
+$('#navStd').addEventListener('click',()=>setView('std'));
+$('#logoBtn').addEventListener('click',()=>setView('home'));
+$('#backBtn').addEventListener('click',()=>setView('home'));
+
+function openTest(id){
+  current=TESTS.find(t=>t.id===id);
+  diff=diffPrefs[id]||'normal';
+  session++;
+  setView('test');
+  $('#tvTitle').textContent=current.icon+' '+current.name;
+  syncDiffUI();
+  current.run(session);
+}
+function syncDiffUI(){
+  document.querySelectorAll('#diffPick button').forEach(b=>b.classList.toggle('active',b.dataset.d===diff));
+  refreshBest();
+}
+function refreshBest(){
+  const b=getBest(current.id,diff);
+  $('#tvBest').textContent=(b!=null?current.fmt(b):'—')+' · '+diff;
+}
+document.querySelectorAll('#diffPick button').forEach(b=>b.addEventListener('click',()=>{
+  if(!current||b.dataset.d===diff)return;
+  diff=b.dataset.d;
+  diffPrefs[current.id]=diff;
+  store.save('synapse_diff',diffPrefs);
+  session++;
+  syncDiffUI();
+  current.run(session);
+}));
+
+function introScreen(t,extra,onStart){
+  arena.className='';
+  arena.innerHTML=`<div class="center-stack">
+    <div class="big-icon">${t.icon}</div>
+    <h3>${t.name}</h3>
+    <span class="diff-note ${diff}">${diff} · ${D().label}</span>
+    <p>${extra||t.desc}</p>
+    <button class="btn" id="startBtn">Start</button>
+    <span class="pbline">your best on ${diff}: <b>${getBest(t.id,diff)!=null?t.fmt(getBest(t.id,diff)):'—'}</b></span>
+  </div>`;
+  $('#startBtn').addEventListener('click',onStart);
+}
+
+function resultScreen(t,value,sub){
+  const old=getBest(t.id,diff);
+  const better=old==null||(t.better==='lower'?value<old:value>old);
+  if(better)setBest(t.id,diff,value);
+  refreshBest();
+  arena.className='';
+  arena.innerHTML=`<div class="center-stack">
+    ${better?'<span class="newpb">★ NEW BEST</span>':''}
+    <div class="giant">${t.fmt(value)}</div>
+    <span class="diff-note ${diff}">${diff} difficulty</span>
+    ${diff==='normal'?`<span class="tier">rating · <b>${t.tier(value)}</b></span>`:''}
+    ${sub?`<p>${sub}</p>`:''}
+    <span class="pbline">best on ${diff}: <b>${t.fmt(getBest(t.id,diff))}</b></span>
+    <div class="btn-row">
+      <button class="btn" id="retryBtn">Try again</button>
+      <button class="btn ghost" id="homeBtn2">All tests</button>
+    </div>
+  </div>`;
+  $('#retryBtn').addEventListener('click',()=>{session++;t.run(session)});
+  $('#homeBtn2').addEventListener('click',()=>setView('home'));
+}
+
+function runReaction(sid){
+  const t=TESTS[0],cfgd=t.diffs[diff];
+  const times=[];
+  introScreen(t,`The screen turns red — hold. The moment it turns green, click. ${cfgd.decoys?'Blue flashes are decoys: clicking them restarts the round. ':''}Click too early and the round restarts. ${cfgd.rounds} valid rounds are averaged.`,round);
+  function dots(){
+    return `<div class="rx-dots">${Array.from({length:cfgd.rounds},(_,i)=>`<span class="rx-dot${i<times.length?' done':''}"></span>`).join('')}</div>`;
+  }
+  function round(){
+    if(sid!==session)return;
+    arena.className='rx-wait';
+    arena.innerHTML=`<div class="center-stack"><h3>wait for green…</h3>${dots()}</div>`;
+    let armed=false,goT=0;
+    const timers=[];
+    if(cfgd.decoys&&Math.random()<0.6){
+      const dt=rnd(700,cfgd.wait[0]);
+      timers.push(setTimeout(()=>{
+        if(sid!==session||armed)return;
+        arena.className='rx-decoy';
+        arena.innerHTML=`<div class="center-stack"><h3>not green.</h3>${dots()}</div>`;
+        timers.push(setTimeout(()=>{
+          if(sid!==session||armed)return;
+          arena.className='rx-wait';
+          arena.innerHTML=`<div class="center-stack"><h3>wait for green…</h3>${dots()}</div>`;
+        },rnd(350,750)));
+      },dt));
+    }
+    timers.push(setTimeout(()=>{
+      if(sid!==session)return;
+      armed=true;
+      goT=performance.now();
+      arena.className='rx-go';
+      arena.innerHTML=`<div class="center-stack"><h3>CLICK!</h3>${dots()}</div>`;
+    },rnd(cfgd.wait[0],cfgd.wait[1])));
+    arena.onpointerdown=()=>{
+      if(sid!==session)return;
+      if(!armed){
+        timers.forEach(clearTimeout);
+        arena.onpointerdown=null;
+        arena.className='';
+        arena.innerHTML=`<div class="center-stack"><h3>too soon 😬</h3><p>That one doesn't count. Only click on green.</p><button class="btn" id="againBtn">Go again</button></div>`;
+        $('#againBtn').addEventListener('click',round);
+        return;
+      }
+      const ms=Math.round(performance.now()-goT);
+      times.push(ms);
+      arena.onpointerdown=null;
+      if(times.length>=cfgd.rounds){
+        const avg=Math.round(times.reduce((a,b)=>a+b)/times.length);
+        resultScreen(t,avg,'rounds: '+times.join(' · ')+' ms');
+      }else{
+        arena.className='';
+        arena.innerHTML=`<div class="center-stack"><div class="giant" style="font-size:2.6rem">${ms} ms</div>${dots()}<button class="btn" id="nextBtn">Next round</button></div>`;
+        $('#nextBtn').addEventListener('click',round);
+      }
+    };
+  }
+}
+
+function runAim(sid){
+  const t=TESTS[1],cfgd=t.diffs[diff];
+  introScreen(t,`${cfgd.n} targets will appear one at a time. Destroy them fast — your score is the average time per target.`,()=>{
+    if(sid!==session)return;
+    let hits=0,startT=0,sum=0;
+    arena.className='';
+    arena.innerHTML=`<div class="hud"><span>targets <b id="aimLeft">${cfgd.n}</b></span><span>avg <b id="aimAvg">—</b></span></div>`;
+    next();
+    function next(){
+      const pad=cfgd.size+20;
+      const r=arena.getBoundingClientRect();
+      const x=rnd(pad,r.width-pad),y=rnd(pad+30,r.height-pad);
+      const el=document.createElement('div');
+      el.id='aimTarget';
+      el.style.left=x+'px';el.style.top=y+'px';
+      el.style.width=cfgd.size+'px';el.style.height=cfgd.size+'px';
+      if(cfgd.shrink){
+        el.style.transition='width 1.4s ease,height 1.4s ease';
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          el.style.width=Math.round(cfgd.size*0.55)+'px';
+          el.style.height=Math.round(cfgd.size*0.55)+'px';
+        }));
+      }
+      arena.appendChild(el);
+      startT=performance.now();
+      el.addEventListener('pointerdown',e=>{
+        e.stopPropagation();
+        if(sid!==session)return;
+        sum+=performance.now()-startT;
+        hits++;
+        el.remove();
+        $('#aimLeft').textContent=cfgd.n-hits;
+        $('#aimAvg').textContent=Math.round(sum/hits)+' ms';
+        if(hits>=cfgd.n)resultScreen(t,Math.round(sum/cfgd.n),cfgd.n+' targets destroyed');
+        else next();
+      });
+    }
+  });
+}
+
+function runSequence(sid){
+  const t=TESTS[2],cfgd=t.diffs[diff];
+  introScreen(t,'Tiles flash in a sequence. Repeat it by clicking. Each level adds one more step. One mistake ends the run.',()=>start());
+  async function start(){
+    if(sid!==session)return;
+    const seq=[];
+    const g=cfgd.grid,total=g*g;
+    let level=0;
+    const cell=Math.min(86,Math.floor(330/g));
+    arena.className='';
+    arena.innerHTML=`<div class="hud"><span>level <b id="sqLvl">1</b></span></div><div class="sq-grid" style="grid-template-columns:repeat(${g},${cell}px);grid-auto-rows:${cell}px">${Array.from({length:total},(_,i)=>`<button class="sq" data-i="${i}"></button>`).join('')}</div>`;
+    const tiles=[...arena.querySelectorAll('.sq')];
+    let acceptInput=false,pos=0;
+    tiles.forEach(tile=>tile.addEventListener('pointerdown',()=>{
+      if(!acceptInput||sid!==session)return;
+      const i=+tile.dataset.i;
+      if(i===seq[pos]){
+        flash(tile,'lit',170);
+        pos++;
+        if(pos>=seq.length){acceptInput=false;setTimeout(nextLevel,520)}
+      }else{
+        acceptInput=false;
+        flash(tile,'bad',420);
+        setTimeout(()=>resultScreen(t,level,'the run ends at the first wrong tile'),600);
+      }
+    }));
+    function flash(el,cls,ms){el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),ms)}
+    async function playback(){
+      acceptInput=false;
+      await sleep(450);
+      for(const i of seq){
+        if(sid!==session)return;
+        flash(tiles[i],'lit',cfgd.flash);
+        await sleep(cfgd.gap);
+      }
+      pos=0;acceptInput=true;
+    }
+    function nextLevel(){
+      level++;
+      $('#sqLvl').textContent=level;
+      seq.push(ri(0,total-1));
+      playback();
+    }
+    nextLevel();
+  }
+}
+
+function runNumber(sid){
+  const t=TESTS[3],cfgd=t.diffs[diff];
+  introScreen(t,'A number appears, then vanishes. Type it from memory. Each level adds a digit.',()=>level(1));
+  async function level(digits){
+    if(sid!==session)return;
+    let num='';
+    for(let i=0;i<digits;i++)num+=i===0?ri(1,9):ri(0,9);
+    const showMs=Math.max(cfgd.base,digits*cfgd.per);
+    arena.className='';
+    arena.innerHTML=`<div class="center-stack">
+      <span class="pbline">level ${digits}</span>
+      <div class="num-show">${num}</div>
+      <div class="timebar"><i id="tb"></i></div>
+    </div>`;
+    const tb=$('#tb');
+    tb.style.transition=`transform ${showMs}ms linear`;
+    tb.style.transform='scaleX(1)';
+    requestAnimationFrame(()=>requestAnimationFrame(()=>tb.style.transform='scaleX(0)'));
+    await sleep(showMs);
+    if(sid!==session)return;
+    arena.innerHTML=`<div class="center-stack">
+      <span class="pbline">what was the number?</span>
+      <input id="numInput" inputmode="numeric" autocomplete="off">
+      <button class="btn" id="numGo">Submit</button>
+    </div>`;
+    const inp=$('#numInput');
+    inp.focus();
+    const submit=()=>{
+      const v=inp.value.trim();
+      if(!v)return;
+      if(v===num){
+        arena.innerHTML=`<div class="center-stack"><div class="big-icon">✅</div><h3>correct</h3><p>${num}</p><button class="btn" id="nl">Next level</button></div>`;
+        $('#nl').addEventListener('click',()=>level(digits+1));
+      }else{
+        resultScreen(t,digits-1,`it was <b style="color:var(--text)">${num}</b> — you typed <b style="color:var(--bad)">${v}</b>`);
+      }
+    };
+    $('#numGo').addEventListener('click',submit);
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
+  }
+}
+
+function runVisual(sid){
+  const t=TESTS[4],cfgd=t.diffs[diff];
+  introScreen(t,`A set of tiles flashes white. Find them all from memory. ${cfgd.maxMiss} wrong clicks in a level costs a life — ${cfgd.lives} lives total.`,()=>{
+    if(sid!==session)return;
+    let level=1,lives=cfgd.lives;
+    play();
+    function gridSize(){return level<3?3:level<6?4:level<9?5:level<13?6:7}
+    function tileCount(){return level+2}
+    async function play(){
+      if(sid!==session)return;
+      const g=gridSize(),total=g*g,n=Math.min(tileCount(),total-2);
+      const litSet=new Set();
+      while(litSet.size<n)litSet.add(ri(0,total-1));
+      const cell=Math.min(64,Math.floor(360/g));
+      arena.className='';
+      arena.innerHTML=`<div class="hud"><span>level <b>${level}</b></span><span>lives <b class="lives">${'●'.repeat(lives)}</b></span></div>
+      <div class="vm-grid" style="grid-template-columns:repeat(${g},${cell}px);grid-auto-rows:${cell}px">${Array.from({length:total},(_,i)=>`<button class="vm" data-i="${i}"></button>`).join('')}</div>`;
+      const tiles=[...arena.querySelectorAll('.vm')];
+      await sleep(550);
+      litSet.forEach(i=>tiles[i].classList.add('flash'));
+      await sleep(Math.min(1600,cfgd.flashBase+n*cfgd.flashPer));
+      if(sid!==session)return;
+      tiles.forEach(x=>x.classList.remove('flash'));
+      let found=0,miss=0,locked=false;
+      tiles.forEach(tile=>tile.addEventListener('pointerdown',()=>{
+        if(locked||sid!==session||tile.classList.contains('found')||tile.classList.contains('miss'))return;
+        const i=+tile.dataset.i;
+        if(litSet.has(i)){
+          tile.classList.add('found');
+          found++;
+          if(found>=n){locked=true;level++;setTimeout(play,650)}
+        }else{
+          tile.classList.add('miss');
+          miss++;
+          if(miss>=cfgd.maxMiss){
+            locked=true;
+            lives--;
+            if(lives<=0)setTimeout(()=>resultScreen(t,level,'out of lives'),650);
+            else setTimeout(play,650);
+          }
+        }
+      }));
+    }
+  });
+}
+
+function runChimp(sid){
+  const t=TESTS[5],cfgd=t.diffs[diff];
+  introScreen(t,`Numbers appear scattered on a grid. Click them in ascending order — after you click 1${cfgd.autoBlank?` (or after ${cfgd.autoBlank/1000}s, whichever comes first)`:''}, the rest turn blank. ${cfgd.strikes} strike${cfgd.strikes>1?'s':''} end${cfgd.strikes>1?'':'s'} the run. Chimps reportedly crush this one.`,()=>{
+    if(sid!==session)return;
+    let count=cfgd.start,strikes=0;
+    play();
+    function play(){
+      if(sid!==session)return;
+      const COLS=8,total=40;
+      const cells=new Set();
+      while(cells.size<count)cells.add(ri(0,total-1));
+      const order=[...cells];
+      for(let i=order.length-1;i>0;i--){const j=ri(0,i);[order[i],order[j]]=[order[j],order[i]]}
+      const numAt={};
+      order.forEach((cell,idx)=>numAt[cell]=idx+1);
+      const cw=Math.min(62,Math.floor((arena.clientWidth-80)/COLS));
+      arena.className='';
+      arena.innerHTML=`<div class="hud"><span>numbers <b>${count}</b></span><span>strikes <b class="lives">${'✕'.repeat(strikes)||'—'}</b></span></div>
+      <div class="chimp-grid" style="grid-template-columns:repeat(${COLS},${cw}px);grid-auto-rows:${cw}px">${Array.from({length:total},(_,i)=>
+        numAt[i]?`<button class="chimp" data-n="${numAt[i]}">${numAt[i]}</button>`:`<span class="chimp-empty"></span>`
+      ).join('')}</div>`;
+      let next=1,blanked=false,blankTimer=null;
+      const blankAll=()=>{
+        if(blanked)return;
+        blanked=true;
+        arena.querySelectorAll('.chimp:not(.gone)').forEach(x=>x.classList.add('blank'));
+      };
+      if(cfgd.autoBlank)blankTimer=setTimeout(()=>{if(sid===session)blankAll()},cfgd.autoBlank);
+      [...arena.querySelectorAll('.chimp')].forEach(b=>b.addEventListener('pointerdown',()=>{
+        if(sid!==session)return;
+        const n=+b.dataset.n;
+        if(n===next){
+          b.classList.add('gone');
+          next++;
+          blankAll();
+          if(next>count){
+            clearTimeout(blankTimer);
+            count++;
+            setTimeout(play,550);
+          }
+        }else{
+          strikes++;
+          clearTimeout(blankTimer);
+          if(strikes>=cfgd.strikes)resultScreen(t,count-1,cfgd.strikes>1?'three strikes':'one strike on hard — brutal');
+          else{
+            arena.innerHTML=`<div class="center-stack"><div class="big-icon">✕</div><h3>strike ${strikes} of ${cfgd.strikes}</h3><p>wrong order — same amount of numbers, new layout</p><button class="btn" id="cont">Continue</button></div>`;
+            $('#cont').addEventListener('click',play);
+          }
+        }
+      }));
+    }
+  });
+}
+
+const NORMS={
+  reaction(a,s){
+    const base=a<13?330:a<18?282:a<25?255:a<35?266:a<45?280:a<55?298:a<65?318:348;
+    const adj=s==='m'?-7:0;
+    return {avg:base+adj,range:[base+adj-35,base+adj+45],note:'simple visual reaction, web-measured'};
+  },
+  aim(a,s){
+    const r=this.reaction(a,s).avg;
+    const avg=Math.round(r*2.05);
+    return {avg,range:[avg-110,avg+150],note:'average ms per standard target'};
+  },
+  sequence(a){
+    const avg=a<13?7:a<25?9:a<35?8:a<45?8:a<55?7:a<65?7:6;
+    return {avg,range:[avg-2,avg+2],note:'levels reached'};
+  },
+  number(a){
+    const avg=a<13?6:a<25?8:a<45?8:a<65?7:6;
+    return {avg,range:[avg-2,avg+2],note:'anchored to the classic 7±2 digit span'};
+  },
+  visual(a){
+    const avg=a<13?8:a<25?10:a<35?9:a<45?9:a<55?8:a<65?8:7;
+    return {avg,range:[avg-2,avg+2],note:'levels reached'};
+  },
+  chimp(a){
+    const avg=a<13?9:a<25?10:a<35?9:a<55?8:7;
+    return {avg,range:[avg-2,avg+2],note:'younger brains tend to do better here'};
+  }
+};
+
+function verdict(t,best,norm){
+  if(best==null)return{cls:'v-none',txt:'no normal-difficulty score yet — play it first'};
+  const lower=t.better==='lower';
+  const great=lower?best<norm.range[0]:best>norm.range[1];
+  const above=lower?best<norm.avg:best>norm.avg;
+  const within=best>=norm.range[0]&&best<=norm.range[1];
+  if(great)return{cls:'v-great',txt:'well above average for your age'};
+  if(above)return{cls:'v-good',txt:'above average for your age'};
+  if(within)return{cls:'v-avg',txt:'around average for your age'};
+  return{cls:'v-low',txt:'below average — very trainable'};
+}
+
+$('#stdGo').addEventListener('click',()=>{
+  const a=parseInt($('#ageIn').value,10);
+  if(!a||a<5||a>110){$('#ageIn').focus();$('#ageIn').style.borderColor='var(--bad)';setTimeout(()=>$('#ageIn').style.borderColor='',1200);return}
+  const s=$('#sexIn').value;
+  $('#stdBanner').innerHTML=`Standards shown for <b>age ${a}</b>${s!=='na'?` · ${s==='m'?'male':'female'}`:''} — all figures refer to <b>NORMAL difficulty</b> only.`;
+  $('#stdGrid').innerHTML=TESTS.map(t=>{
+    const n=NORMS[t.id](a,s);
+    const best=getBest(t.id,'normal');
+    const v=verdict(t,best,n);
+    const lo=t.fmt(Math.max(0,n.range[0])),hi=t.fmt(n.range[1]);
+    return `<div class="scard">
+      <div class="top"><span class="ic">${t.icon}</span><h3>${t.name}</h3></div>
+      <div class="srow"><span>average for you</span><b class="hl">${t.fmt(n.avg)}</b></div>
+      <div class="srow"><span>typical range</span><b>${t.better==='lower'?hi+' – '+lo:lo+' – '+hi}</b></div>
+      <div class="srow"><span>your best (normal)</span><b>${best!=null?t.fmt(best):'—'}</b></div>
+      <div class="srow"><span class="note">${n.note}</span><span></span></div>
+      <div class="verdict ${v.cls}">${v.txt}</div>
+    </div>`;
+  }).join('');
+  $('#stdResults').classList.add('show');
+});
+
+renderHome();
+</script>
+</body>
+</html>
